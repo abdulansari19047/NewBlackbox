@@ -1,0 +1,79 @@
+# Build App Cloner APK (first test build — stock NewBlackbox engine)
+#
+# Purpose: prove the GitHub Actions build route works and produce a test
+# APK for the OnePlus Nord (Android 12) BEFORE any App Cloner branding
+# or host-UI work. This is the stock engine, so the installed app will
+# still be called BlackBox — that is expected for this first test.
+#
+# How to use (full phone-friendly steps are in STEPS-HINDI.md next to
+# this file):
+#   1. Fork https://github.com/ALEX5402/NewBlackbox into your account.
+#   2. Delete the upstream .github/workflows/build_and_telegram.yml
+#      (it needs Telegram secrets we do not have).
+#   3. Add this file as .github/workflows/build-apk.yml
+#   4. Actions tab -> "Build App Cloner APK" -> Run workflow.
+#   5. Download the "app-cloner-apk" artifact, install the
+#      *-universal-release.apk on the Nord.
+#
+# Verified against the pinned engine in apk/engine/ (commit 89b59836):
+#   - Gradle wrapper 8.14.5, AGP 8.13.2, JDK 21, Kotlin 1.9.23
+#     (gradle/libs.versions.toml, gradle/wrapper/gradle-wrapper.properties)
+#   - compileSdk 35, NDK exactly 29.0.13846066
+#     (build.gradle, app/build.gradle, Bcore/build.gradle)
+#   - Release build signs with the debug key (signingConfig debug in
+#     app/build.gradle), so no keystore/secret is needed for this test.
+#   - Output APKs land in app/build/outputs/apk/release/ with ABI splits
+#     (arm64-v8a, armeabi-v7a) plus a universal APK.
+#   - Root build.gradle sets targetSdk 28: fine for installing on
+#     Android 12, but Play Store submission later needs retargeting.
+#   - Upstream's own workflow (build_and_telegram.yml) uses the same
+#     setup-java 21 + setup-android steps and the same assembleRelease;
+#     this file only drops the Telegram sending and uploads the APKs as
+#     a GitHub artifact instead.
+#
+# No secrets are needed. No password is ever asked for.
+
+name: Build App Cloner APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages (platform 35, build-tools 35, NDK 29.0.13846066)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.13846066"
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Build release APK
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: List built APKs
+        run: ls -lh app/build/outputs/apk/release/
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-cloner-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
