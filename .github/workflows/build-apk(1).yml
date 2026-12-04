@@ -52,8 +52,7 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+     
 
       - name: Install SDK packages (platform 35, build-tools 35, NDK 29.0.13846066)
         run: |
