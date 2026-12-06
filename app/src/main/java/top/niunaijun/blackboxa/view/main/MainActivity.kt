@@ -403,13 +403,9 @@ class MainActivity : LoadingActivity() {
         try {
             when (item.itemId) {
                  
-                    startActivity(intent)
-                }
                 R.id.main_setting -> {
                     SettingActivity.start(this)
                 }
-        
-        
             
                 R.id.fake_location -> {
                     
