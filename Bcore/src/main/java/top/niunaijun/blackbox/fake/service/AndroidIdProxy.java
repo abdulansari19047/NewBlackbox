@@ -1,7 +1,10 @@
 package top.niunaijun.blackbox.fake.service;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import java.lang.reflect.Method;
 
+import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.fake.hook.ClassInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
 import top.niunaijun.blackbox.fake.hook.ProxyMethod;
@@ -158,20 +161,85 @@ public class AndroidIdProxy extends ClassInvocationStub {
 
     
     private static String generateMockAndroidId() {
-        
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 16; i++) {
-            sb.append(Integer.toHexString((int) (Math.random() * 16)));
+        if (sMockAndroidId != null) {
+            return sMockAndroidId;
         }
-        String mockId = sb.toString().toUpperCase();
-        Slog.d(TAG, "AndroidId: Generated mock Android ID: " + mockId);
-        return mockId;
+        synchronized (AndroidIdProxy.class) {
+            if (sMockAndroidId != null) {
+                return sMockAndroidId;
+            }
+            String saved = readSavedMockAndroidId();
+            if (saved != null) {
+                sMockAndroidId = saved;
+                Slog.d(TAG, "AndroidId: Using saved mock Android ID: " + saved);
+                return sMockAndroidId;
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 16; i++) {
+                sb.append(Integer.toHexString((int) (Math.random() * 16)));
+            }
+            String mockId = sb.toString().toUpperCase();
+            sMockAndroidId = mockId;
+            saveMockAndroidId(mockId);
+            Slog.d(TAG, "AndroidId: Generated mock Android ID: " + mockId);
+            return mockId;
+        }
     }
 
     private static Long generateMockAndroidIdLong() {
-        
-        long mockId = (long) (Math.random() * Long.MAX_VALUE);
-        Slog.d(TAG, "AndroidId: Generated mock Android ID long: " + mockId);
-        return mockId;
+        // Derive from the same stable mock ID so getLong() agrees with getString().
+        String mockId = generateMockAndroidId();
+        try {
+            // First 15 hex digits always fit in a positive long (60 bits).
+            return Long.parseLong(mockId.substring(0, 15), 16);
+        } catch (Throwable ignored) {
+            return (long) mockId.hashCode();
+        }
+    }
+
+    // Stable mock Android ID: generated once, saved in the host's
+    // SharedPreferences and reused on every call. The old code returned
+    // a fresh random ID on every call, so apps like Instagram saw a
+    // different "device" on every launch and dropped the login session.
+    private static final String PREFS_NAME = "blackbox_mock_android_id";
+    private static volatile String sMockAndroidId = null;
+
+    private static String mockIdKey() {
+        try {
+            int userId = BlackBoxCore.getUserId();
+            if (userId >= 0) {
+                return "mock_android_id_user_" + userId;
+            }
+        } catch (Throwable ignored) {
+        }
+        return "mock_android_id";
+    }
+
+    private static String readSavedMockAndroidId() {
+        try {
+            Context context = BlackBoxCore.getContext();
+            if (context == null) {
+                return null;
+            }
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String saved = prefs.getString(mockIdKey(), null);
+            if (saved != null && !saved.isEmpty() && !"0".equals(saved)) {
+                return saved;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static void saveMockAndroidId(String mockId) {
+        try {
+            Context context = BlackBoxCore.getContext();
+            if (context == null) {
+                return;
+            }
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putString(mockIdKey(), mockId).apply();
+        } catch (Throwable ignored) {
+        }
     }
 }
