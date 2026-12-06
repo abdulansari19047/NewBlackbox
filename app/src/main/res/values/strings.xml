@@ -74,4 +74,27 @@
     <string name="app_force_stop">Force stop</string>
     <string name="app_edit_name">Edit Name</string>
     <string name="app_clone">Clone apps</string>
+    <string name="app_lock">App Lock</string>
+    <string name="app_edit_name_icon">Edit Name/Icon</string>
+    <string name="icon_style">Icon style</string>
+    <string name="icon_original">Original</string>
+    <string name="icon_red">Red</string>
+    <string name="icon_blue">Blue</string>
+    <string name="icon_green">Green</string>
+    <string name="icon_purple">Purple</string>
+    <string name="icon_orange">Orange</string>
+    <string name="icon_dark">Dark</string>
+    <string name="icon_mono">Black &amp; white</string>
+    <string name="app_lock_set_pin">Set PIN</string>
+    <string name="app_lock_enter_pin">Enter PIN</string>
+    <string name="app_lock_confirm_pin">Confirm PIN</string>
+    <string name="app_lock_enter_current_pin">Enter current PIN</string>
+    <string name="app_lock_unlock_title">Enter PIN to open</string>
+    <string name="app_lock_change_pin">Change PIN</string>
+    <string name="app_lock_remove">Remove lock</string>
+    <string name="app_lock_wrong_pin">Wrong PIN, try again</string>
+    <string name="app_lock_set">App lock set</string>
+    <string name="app_lock_removed">App lock removed</string>
+    <string name="app_lock_pin_mismatch">PINs do not match</string>
+    <string name="app_lock_pin_hint">4-8 digit PIN</string>
     </resources>
