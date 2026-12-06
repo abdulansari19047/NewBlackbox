@@ -37,7 +37,7 @@
     <string name="app_shortcut">Create Shortcut</string>
     <string name="shortcut_name">Shortcut Name</string>
     <string name="try_add_shortcut">Try Added To Desktop</string>
-    <string name="add_shortcut_fail_msg">If the addition fails, please go to system settings and open the permission of "create desktop shortcut" for BlackBox</string>
+    <string name="add_shortcut_fail_msg">If the addition fails, please go to system settings and open the permission of "create desktop shortcut" for MultiAcountPro</string>
     <string name="install_success">Installed Successfully</string>
     <string name="install_fail">Installed Failed: %s</string>
     <string name="install_fail_no_msg">Installed Failed</string>
@@ -67,4 +67,10 @@
     <string name="disable_gms">Disable Service</string>
     <string name="disable_gms_hint">Clear the current Google service environment? Google service data will be cleared.</string>
     <string name="no_gms">Currently, there is no Google service environment on mobile phones.</string>
-</resources>
+</resources>    <string name="battery_banner">Ignore battery optimization to ensure cloned apps can receive messages in the background</string>
+    <string name="clone_apps">Clone Apps</string>
+    <string name="clone_count_title">How many clones?</string>
+    <string name="app_delete">Delete</string>
+    <string name="app_force_stop">Force stop</string>
+    <string name="app_edit_name">Edit Name</string>
+    <string name="app_clone">Clone apps</string>
