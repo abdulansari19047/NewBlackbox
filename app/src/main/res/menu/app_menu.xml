@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <item android:id="@+id/app_remove" android:title="@string/app_delete"/>
+
+    <item android:id="@+id/app_stop" android:title="@string/app_force_stop"/>
+
+    <item android:id="@+id/app_shortcut" android:title="@string/app_shortcut"/>
+
+    <item android:id="@+id/app_edit_name" android:title="@string/app_edit_name_icon"/>
+
     <item android:id="@+id/app_clear" android:title="@string/app_clear"/>
 
-    <item android:id="@+id/app_stop" android:title="@string/app_stop"/>
+    <item android:id="@+id/app_clone" android:title="@string/app_clone"/>
 
-    <item android:id="@+id/app_remove" android:title="@string/app_remove"/>
-    <item android:id="@+id/app_shortcut" android:title="@string/app_shortcut"/>
+    <item android:id="@+id/app_lock" android:title="@string/app_lock"/>
 </menu>
