@@ -379,7 +379,7 @@ class AppsRepository {
                                             .getPackageArchiveInfo(source, 0)
                             if (packageInfo != null && packageInfo.packageName == hostPackageName) {
                                 resultLiveData.postValue(
-                                        "Cannot install BlackBox app from within BlackBox. This would create infinite recursion and is not allowed for security reasons."
+                                        "Cannot install Multi Account Pro app from within Multi Account Pro. This would create infinite recursion and is not allowed for security reasons."
                                 )
                                 return
                             }
@@ -408,6 +408,36 @@ class AppsRepository {
             scanUser()
         } catch (e: Exception) {
             Log.e(TAG, "Error installing APK: ${e.message}")
+            resultLiveData.postValue("Installation failed: ${e.message}")
+        }
+    }
+
+    fun installMultiple(packageName: String, currentUserId: Int, total: Int, resultLiveData: MutableLiveData<String>) {
+        try {
+            val blackBoxCore = BlackBoxCore.get()
+            var extraMade = 0
+            var targetIndex = 1
+            // Clone 1 already exists on the current page; create total-1 more.
+            while (extraMade < total - 1 && targetIndex <= 20) {
+                val users = blackBoxCore.users
+                val userId = if (users.size > targetIndex) users[targetIndex].id else blackBoxCore.createUser(users.size).id
+                if (!blackBoxCore.isInstalled(packageName, userId)) {
+                    val installResult = blackBoxCore.installPackageAsUser(packageName, userId)
+                    if (installResult.success) {
+                        updateAppSortList(userId, packageName, true)
+                        extraMade++
+                    } else {
+                        Log.e(TAG, "installMultiple failed for user $userId: ${installResult.msg}")
+                    }
+                } else {
+                    extraMade++
+                }
+                targetIndex++
+            }
+            scanUser()
+            resultLiveData.postValue(getString(R.string.install_success))
+        } catch (e: Exception) {
+            Log.e(TAG, "Error in installMultiple: ${e.message}")
             resultLiveData.postValue("Installation failed: ${e.message}")
         }
     }
