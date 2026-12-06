@@ -55,6 +55,12 @@ class AppsViewModel(private val repo: AppsRepository) : BaseViewModel() {
         }
     }
 
+    fun installMultiple(packageName: String, currentUserId: Int, total: Int) {
+        launchOnUI {
+            repo.installMultiple(packageName, currentUserId, total, resultLiveData)
+        }
+    }
+
     fun unInstall(packageName: String, userID: Int) {
         launchOnUI {
             repo.unInstall(packageName, userID, resultLiveData)
