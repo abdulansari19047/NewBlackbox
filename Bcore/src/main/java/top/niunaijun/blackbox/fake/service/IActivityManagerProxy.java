@@ -589,6 +589,11 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     args[i] = null;
                 }
             }
+            // Clamp USER_ALL (-1) to the virtual user id, else the system denies the broadcast.
+            int last = args.length - 1;
+            if (args[last] instanceof Integer && ((Integer) args[last]) == -1) {
+                args[last] = BActivityThread.getUserId();
+            }
             return method.invoke(who, args);
         }
 
