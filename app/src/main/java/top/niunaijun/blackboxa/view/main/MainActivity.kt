@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.edit
 import androidx.viewpager2.widget.ViewPager2
@@ -59,6 +60,7 @@ class MainActivity : LoadingActivity() {
 
             setContentView(viewBinding.root)
             initToolbar(viewBinding.toolbarLayout.toolbar, R.string.app_name)
+            checkBatteryBanner()
             initViewPager()
             initFab()
             initToolbarSubTitle()
@@ -79,6 +81,11 @@ class MainActivity : LoadingActivity() {
             
             showErrorDialog("Failed to initialize app: ${e.message}")
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        checkBatteryBanner()
     }
 
     private fun checkStoragePermission() {
@@ -243,6 +250,28 @@ class MainActivity : LoadingActivity() {
         } catch (e: Exception) {
             Log.e(TAG, "Error showing error dialog: ${e.message}")
             finish()
+        }
+    }
+
+    private fun checkBatteryBanner() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                viewBinding.batteryBanner.visibility = View.VISIBLE
+                viewBinding.batteryBanner.setOnClickListener {
+                    try {
+                        val intent = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                        intent.data = Uri.parse("package:$packageName")
+                        startActivity(intent)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error opening battery settings: ${e.message}")
+                    }
+                }
+            } else {
+                viewBinding.batteryBanner.visibility = View.GONE
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error checking battery optimization: ${e.message}")
         }
     }
 
