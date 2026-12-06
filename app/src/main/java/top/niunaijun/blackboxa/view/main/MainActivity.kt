@@ -413,7 +413,7 @@ class MainActivity : LoadingActivity() {
                 R.id.main_setting -> {
                     SettingActivity.start(this)
                 }
-                R.id.main_tg -> {
+        
         
             
                 R.id.fake_location -> {
