@@ -2,6 +2,7 @@ package top.niunaijun.blackboxa.view.apps
 
 import android.graphics.Point
 import android.os.Bundle
+import android.text.InputType
 import android.text.TextUtils
 import android.util.Log
 import android.view.LayoutInflater
@@ -17,10 +18,15 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import cbfg.rvadapter.RVAdapter
 import com.afollestad.materialdialogs.MaterialDialog
+import com.afollestad.materialdialogs.input.input
+import com.afollestad.materialdialogs.list.listItems
+import com.afollestad.materialdialogs.list.listItemsSingleChoice
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackboxa.R
+import top.niunaijun.blackboxa.app.AppManager
 import top.niunaijun.blackboxa.bean.AppInfo
 import top.niunaijun.blackboxa.databinding.FragmentAppsBinding
+import top.niunaijun.blackboxa.util.AppLockUtil
 import top.niunaijun.blackboxa.util.InjectionUtil
 import top.niunaijun.blackboxa.util.ShortcutUtil
 import top.niunaijun.blackboxa.util.inflate
@@ -76,7 +82,7 @@ class AppsFragment : Fragment() {
             viewBinding.stateView.showEmpty()
 
             mAdapter =
-                RVAdapter<AppInfo>(requireContext(), AppsAdapter()).bind(viewBinding.recyclerView)
+                RVAdapter<AppInfo>(requireContext(), AppsAdapter(userID)).bind(viewBinding.recyclerView)
 
             viewBinding.recyclerView.adapter = mAdapter
             
@@ -147,8 +153,12 @@ class AppsFragment : Fragment() {
 
             mAdapter.setItemClickListener { _, data, _ ->
                 try {
-                    showLoading()
-                    viewModel.launchApk(data.packageName, userID)
+                    if (AppLockUtil.isLocked(userID, data.packageName)) {
+                        askUnlockPin(data)
+                    } else {
+                        showLoading()
+                        viewModel.launchApk(data.packageName, userID)
+                    }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error launching app: ${e.message}")
                     hideLoading()
@@ -359,6 +369,18 @@ class AppsFragment : Fragment() {
                                     R.id.app_shortcut -> {
                                         ShortcutUtil.createShortcut(requireContext(), userID, data)
                                     }
+
+                                    R.id.app_edit_name -> {
+                                        editNameIcon(data)
+                                    }
+
+                                    R.id.app_clone -> {
+                                        cloneAppMultiple(data)
+                                    }
+
+                                    R.id.app_lock -> {
+                                        manageAppLock(data)
+                                    }
                                 }
                                 return@setOnMenuItemClickListener true
                             } catch (e: Exception) {
@@ -507,6 +529,216 @@ class AppsFragment : Fragment() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error showing clear dialog: ${e.message}")
+        }
+    }
+
+    private fun editNameIcon(info: AppInfo) {
+        try {
+            val current = AppManager.mRemarkSharedPreferences.getString("CustomName${userID}_${info.packageName}", info.name) ?: info.name
+            MaterialDialog(requireContext()).show {
+                title(R.string.app_edit_name_icon)
+                input(hintRes = R.string.app_edit_name, prefill = current) { _, input ->
+                    try {
+                        val name = input.toString()
+                        AppManager.mRemarkSharedPreferences.edit().apply {
+                            if (name.isBlank()) remove("CustomName${userID}_${info.packageName}")
+                            else putString("CustomName${userID}_${info.packageName}", name)
+                            apply()
+                        }
+                        viewModel.getInstalledApps(userID)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error saving custom name: ${e.message}")
+                    }
+                    // Name saved (or cleared); continue to the icon style picker.
+                    pickIconStyle(info)
+                }
+                positiveButton(R.string.done)
+                negativeButton(R.string.cancel)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error showing edit name/icon dialog: ${e.message}")
+        }
+    }
+
+    private fun pickIconStyle(info: AppInfo) {
+        try {
+            val styles = listOf("original", "red", "blue", "green", "purple", "orange", "dark", "mono")
+            val labels = listOf(
+                getString(R.string.icon_original), getString(R.string.icon_red),
+                getString(R.string.icon_blue), getString(R.string.icon_green),
+                getString(R.string.icon_purple), getString(R.string.icon_orange),
+                getString(R.string.icon_dark), getString(R.string.icon_mono)
+            )
+            val current = AppManager.mRemarkSharedPreferences.getString("IconStyle${userID}_${info.packageName}", "original") ?: "original"
+            val initial = styles.indexOf(current).coerceAtLeast(0)
+            MaterialDialog(requireContext()).show {
+                title(R.string.icon_style)
+                // waitForPositiveButton = false: there is no positive button in
+                // this dialog, so the pick must fire immediately on tap.
+                listItemsSingleChoice(items = labels, initialSelection = initial, waitForPositiveButton = false) { dialog, index, _ ->
+                    try {
+                        AppManager.mRemarkSharedPreferences.edit().apply {
+                            putString("IconStyle${userID}_${info.packageName}", styles[index])
+                            apply()
+                        }
+                        viewModel.getInstalledApps(userID)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error saving icon style: ${e.message}")
+                    }
+                    dialog.dismiss()
+                }
+                negativeButton(R.string.cancel)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error showing icon style dialog: ${e.message}")
+        }
+    }
+
+    private fun askUnlockPin(info: AppInfo) {
+        try {
+            MaterialDialog(requireContext()).show {
+                title(R.string.app_lock_unlock_title)
+                input(hintRes = R.string.app_lock_enter_pin, inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD) { _, input ->
+                    try {
+                        if (AppLockUtil.checkPin(userID, info.packageName, input.toString())) {
+                            showLoading()
+                            viewModel.launchApk(info.packageName, userID)
+                        } else {
+                            toast(R.string.app_lock_wrong_pin)
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error checking unlock PIN: ${e.message}")
+                    }
+                }
+                positiveButton(R.string.done)
+                negativeButton(R.string.cancel)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error showing unlock dialog: ${e.message}")
+        }
+    }
+
+    private fun manageAppLock(info: AppInfo) {
+        try {
+            if (!AppLockUtil.isLocked(userID, info.packageName)) {
+                setLockPin(info)
+                return
+            }
+            val options = listOf(getString(R.string.app_lock_change_pin), getString(R.string.app_lock_remove))
+            MaterialDialog(requireContext()).show {
+                title(R.string.app_lock)
+                listItems(items = options, waitForPositiveButton = false) { dialog, index, _ ->
+                    dialog.dismiss()
+                    if (index == 0) {
+                        verifyPin(info) { setLockPin(info) }
+                    } else {
+                        verifyPin(info) {
+                            AppLockUtil.removeLock(userID, info.packageName)
+                            toast(R.string.app_lock_removed)
+                        }
+                    }
+                }
+                negativeButton(R.string.cancel)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error showing app lock menu: ${e.message}")
+        }
+    }
+
+    private fun verifyPin(info: AppInfo, onOk: () -> Unit) {
+        try {
+            MaterialDialog(requireContext()).show {
+                title(R.string.app_lock_enter_current_pin)
+                input(hintRes = R.string.app_lock_enter_pin, inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD) { _, input ->
+                    try {
+                        if (AppLockUtil.checkPin(userID, info.packageName, input.toString())) {
+                            onOk()
+                        } else {
+                            toast(R.string.app_lock_wrong_pin)
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error verifying PIN: ${e.message}")
+                    }
+                }
+                positiveButton(R.string.done)
+                negativeButton(R.string.cancel)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error showing verify PIN dialog: ${e.message}")
+        }
+    }
+
+    private fun setLockPin(info: AppInfo) {
+        try {
+            MaterialDialog(requireContext()).show {
+                title(R.string.app_lock_set_pin)
+                input(hintRes = R.string.app_lock_pin_hint, inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD) { _, input ->
+                    try {
+                        val pin = input.toString()
+                        if (!AppLockUtil.isValidPin(pin)) {
+                            toast(R.string.app_lock_pin_hint)
+                            return@input
+                        }
+                        confirmLockPin(info, pin)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error setting PIN: ${e.message}")
+                    }
+                }
+                positiveButton(R.string.done)
+                negativeButton(R.string.cancel)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error showing set PIN dialog: ${e.message}")
+        }
+    }
+
+    private fun confirmLockPin(info: AppInfo, pin: String) {
+        try {
+            MaterialDialog(requireContext()).show {
+                title(R.string.app_lock_confirm_pin)
+                input(hintRes = R.string.app_lock_enter_pin, inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD) { _, input ->
+                    try {
+                        if (input.toString() == pin) {
+                            AppLockUtil.setPin(userID, info.packageName, pin)
+                            toast(R.string.app_lock_set)
+                        } else {
+                            toast(R.string.app_lock_pin_mismatch)
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error confirming PIN: ${e.message}")
+                    }
+                }
+                positiveButton(R.string.done)
+                negativeButton(R.string.cancel)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error showing confirm PIN dialog: ${e.message}")
+        }
+    }
+
+    private fun cloneAppMultiple(info: AppInfo) {
+        try {
+            val counts = (1..9).map { it.toString() }
+            MaterialDialog(requireContext()).show {
+                title(R.string.clone_count_title)
+                // waitForPositiveButton = false: there is no positive button in
+                // this dialog, so the pick must fire immediately on tap,
+                // otherwise the selection callback would never run.
+                listItems(items = counts, waitForPositiveButton = false) { _, _, text ->
+                    try {
+                        val total = text.toString().toInt()
+                        if (total > 1) {
+                            showLoading()
+                            viewModel.installMultiple(info.packageName, userID, total)
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error in clone count pick: ${e.message}")
+                    }
+                }
+                negativeButton(R.string.cancel)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error showing clone count dialog: ${e.message}")
         }
     }
 
