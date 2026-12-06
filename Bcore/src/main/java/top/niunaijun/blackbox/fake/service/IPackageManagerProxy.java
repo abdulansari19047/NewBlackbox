@@ -199,6 +199,12 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (AppSystemEnv.isOpenPackage(componentName)) {
                 return method.invoke(who, args);
             }
+            // Fallback to the real system: it knows this app's full merged manifest.
+            try {
+                Object realInfo = method.invoke(who, args);
+                if (realInfo != null) return realInfo;
+            } catch (Throwable ignored) {
+            }
             return null;
         }
     }
@@ -214,6 +220,12 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 return receiverInfo;
             if (AppSystemEnv.isOpenPackage(componentName)) {
                 return method.invoke(who, args);
+            }
+            // Fallback to the real system: it knows this app's full merged manifest.
+            try {
+                Object realInfo = method.invoke(who, args);
+                if (realInfo != null) return realInfo;
+            } catch (Throwable ignored) {
             }
             return null;
         }
@@ -231,6 +243,12 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (AppSystemEnv.isOpenPackage(componentName)) {
                 return method.invoke(who, args);
             }
+            // Fallback to the real system: it knows this app's full merged manifest.
+            try {
+                Object realInfo = method.invoke(who, args);
+                if (realInfo != null) return realInfo;
+            } catch (Throwable ignored) {
+            }
             return null;
         }
     }
@@ -247,6 +265,12 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 return serviceInfo;
             if (AppSystemEnv.isOpenPackage(componentName)) {
                 return method.invoke(who, args);
+            }
+            // Fallback to the real system: it knows this app's full merged manifest.
+            try {
+                Object realInfo = method.invoke(who, args);
+                if (realInfo != null) return realInfo;
+            } catch (Throwable ignored) {
             }
             return null;
         }
