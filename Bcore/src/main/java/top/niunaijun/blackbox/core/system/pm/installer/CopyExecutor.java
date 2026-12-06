@@ -30,18 +30,23 @@ public class CopyExecutor implements Executor {
         List<String> hostSplits = resolveHostSplits(packageName, option);
 
         try {
-            if (!option.isFlag(InstallOption.FLAG_SYSTEM)) {
-                File libDir = BEnvironment.getAppLibDir(packageName);
-                NativeUtils.copyNativeLib(new File(ps.pkg.baseCodePath), libDir);
+            // Extract native libs for every install type, including
+            // FLAG_SYSTEM (Installed-App list). The old code skipped this
+            // for FLAG_SYSTEM, so the virtual lib dir stayed empty and
+            // apps with native code (e.g. VidMate) crashed on launch with
+            // UnsatisfiedLinkError. The virtual nativeLibraryDir already
+            // points at getAppLibDir (PackageManagerCompat:302), so the
+            // libs extracted here are the ones the clone loads.
+            File libDir = BEnvironment.getAppLibDir(packageName);
+            NativeUtils.copyNativeLib(new File(ps.pkg.baseCodePath), libDir);
 
 
 
-                for (String split : hostSplits) {
-                    try {
-                        NativeUtils.copyNativeLib(new File(split), libDir);
-                    } catch (Exception e) {
-                        Slog.w(TAG, "failed extracting native libs from split " + split + ": " + e.getMessage());
-                    }
+            for (String split : hostSplits) {
+                try {
+                    NativeUtils.copyNativeLib(new File(split), libDir);
+                } catch (Exception e) {
+                    Slog.w(TAG, "failed extracting native libs from split " + split + ": " + e.getMessage());
                 }
             }
         } catch (Exception e) {
@@ -83,9 +88,12 @@ public class CopyExecutor implements Executor {
 
     private List<String> resolveHostSplits(String packageName, InstallOption option) {
         List<String> result = new ArrayList<>();
-        if (option.isFlag(InstallOption.FLAG_SYSTEM)) {
-            return result;
-        }
+        // No FLAG_SYSTEM early return: the host PackageManager knows the
+        // split APKs for FLAG_SYSTEM installs too, and we need their paths
+        // to extract native libs from them (see exec()). The split APKs
+        // themselves are still only *copied* into the virtual space for
+        // FLAG_STORAGE installs (copySplits); for FLAG_SYSTEM we only read
+        // them to extract .so files.
         try {
             ApplicationInfo hostInfo = BlackBoxCore.getPackageManager()
                     .getApplicationInfo(packageName, 0);
