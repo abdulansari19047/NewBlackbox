@@ -66,7 +66,12 @@ public class IOCore {
         }
         String search = sBlackTree.search(path);
         if (!TextUtils.isEmpty(search))
-            return search;
+            // Blacklisted (shared real-media) folder: pass the path through
+            // unchanged. NOTE: returning `search` here would truncate the path
+            // to the matched folder itself (e.g. /sdcard/Movies/x.mp4 would
+            // become /sdcard/Movies), which is why the old Pictures entry
+            // never worked.
+            return path;
 
         
         String key = mTrieTree.search(path);
@@ -138,8 +143,22 @@ public class IOCore {
                 rule.put("/sdcard", external.getAbsolutePath());
                 rule.put(String.format("/storage/emulated/%d", systemUserId), external.getAbsolutePath());
 
-                blackRule.add("/sdcard/Pictures");
-                blackRule.add(String.format("/storage/emulated/%d/Pictures", systemUserId));
+                // Shared real-media folders: clones read the phone's real
+                // photos/videos here (like the Multiple App reference app),
+                // so media players such as PLAYit find the same videos as the
+                // original app. Android/data and Android/obb stay virtual
+                // (per-clone app data isolation is kept).
+                // These entries only work together with the black-tree fix in
+                // redirectPath() above; without it every path under these
+                // folders would be truncated to the folder itself.
+                // NOTE: TrieTree matches by prefix, so a folder literally
+                // named e.g. "Movies2" would also pass through — same
+                // behaviour as the engine's existing prefix matching.
+                String[] sharedMediaDirs = {"Pictures", "Movies", "DCIM", "Music", "Download", "Podcasts"};
+                for (String dir : sharedMediaDirs) {
+                    blackRule.add("/sdcard/" + dir);
+                    blackRule.add(String.format("/storage/emulated/%d/%s", systemUserId, dir));
+                }
             }
             if (BlackBoxCore.get().isHideRoot()) {
                 hideRoot(rule);
