@@ -90,7 +90,21 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
                     return handleCreateService(msg.obj);
                 }
                 if (mOtherCallback != null) {
-                    return mOtherCallback.handleMessage(msg);
+                    try {
+                        return mOtherCallback.handleMessage(msg);
+                    } catch (Throwable t) {
+                        // The app's own Handler callback must never kill a
+                        // framework message. If it throws (e.g. VidMate's
+                        // Cockroach callback casting the ClientTransaction
+                        // of an EXECUTE_TRANSACTION to its own type),
+                        // Handler.dispatchMessage would otherwise skip the
+                        // framework's own handleMessage and the transaction
+                        // (launch/resume) would be silently dropped, leaving
+                        // the app with no visible activity. Log and let the
+                        // framework handle the message instead.
+                        Slog.w(TAG, "App Handler callback threw, falling through to framework: " + t);
+                        return false;
+                    }
                 }
                 return false;
             } finally {
