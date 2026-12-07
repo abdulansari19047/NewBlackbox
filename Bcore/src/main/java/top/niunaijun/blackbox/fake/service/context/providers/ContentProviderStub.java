@@ -56,20 +56,18 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
             
             AttributionSourceUtils.fixAttributionSourceInArgs(args);
         } else {
-            
+            // v7b: do NOT rewrite String arguments. The old loop replaced
+            // EVERY String arg of every non-"call" provider method with the
+            // host package name (mAppPkg = "top.niunaijun.blackbox"). That
+            // corrupted real parameters: openTypedAssetFile's MIME filter
+            // ("image/*" -> host pkg) broke loadThumbnail 397x in the
+            // build #10 log ("Can't open ... as type
+            // top.niunaijun.blackbox"); it would likewise corrupt openFile
+            // modes ("r"/"w") and update/delete selections. No
+            // IContentProvider method takes a package name as a String
+            // argument, so there is nothing legitimate to rewrite here;
+            // package attribution is fixed via AttributionSource below.
             if (args != null && args.length > 0) {
-                for (int i = 0; i < args.length; i++) {
-                    Object arg = args[i];
-                    if (arg instanceof String) {
-                        String strArg = (String) arg;
-                        
-                        if (!isSystemProviderAuthority(strArg)) {
-                            
-                            args[i] = mAppPkg;
-                        }
-                    }
-                }
-                
                 AttributionSourceUtils.fixAttributionSourceInArgs(args);
             }
         }
