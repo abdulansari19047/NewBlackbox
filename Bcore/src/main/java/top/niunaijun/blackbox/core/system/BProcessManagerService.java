@@ -107,6 +107,24 @@ public class BProcessManagerService implements ISystemService {
             int i = parseBPid(runningAppProcess.processName);
             usingPs.add(i);
         }
+        // Also treat bpids already allocated to a ProcessRecord as in-use.
+        // getRunningAppProcesses() only sees processes the OS has already
+        // started; a proxy process allocated a moment ago for one package
+        // (record already in mPidsSelfLocked, OS process still starting)
+        // looks free here, so the same bpid can be handed to another
+        // package's component. One proxy process can only ever be bound to
+        // a single package (BActivityThread.handleBindApplication returns
+        // early once bound), so the second component then fails with
+        // ClassNotFoundException — e.g. VidMate's WelcomeActivity crashing
+        // because :p2 had already been bound to Play Store's
+        // GetInstallReferrerService (log 2026-12-06 11:46:38-39).
+        // Records are removed from mPidsSelfLocked in onProcessDie, so a
+        // dead process's bpid becomes reusable again.
+        synchronized (mPidsSelfLocked) {
+            for (ProcessRecord record : mPidsSelfLocked) {
+                usingPs.add(record.bpid);
+            }
+        }
         for (int i = 0; i < ProxyManifest.FREE_COUNT; i++) {
             if (usingPs.contains(i)) {
                 continue;
