@@ -52,7 +52,7 @@ jobs:
       - name: Restore release keystore (permanent signing key)
   
         run: |
-          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > app/release.keystore
+        echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | tr -cd 'A-Za-z0-9+/=' | base64 -d > app/release.keystore
           cat > app/keystore.properties <<'EOF'
           storeFile=release.keystore
           storePassword=${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
